@@ -1,4 +1,4 @@
-import { generateText } from 'ai';
+import { generateText, Output } from 'ai';
 import { z } from 'zod';
  
 export const findingSchema = z.object({
@@ -17,7 +17,6 @@ export const reviewSchema = z.object({
 export type Finding = z.infer<typeof findingSchema>;
 export type Review = z.infer<typeof reviewSchema>;
  
-// existing analyzeWithPromptV1 stays below
 export async function analyzeWithPromptV1(source: string): Promise<string> {
   const result = await generateText({
     model: 'openai/gpt-5-codex',
@@ -25,4 +24,22 @@ export async function analyzeWithPromptV1(source: string): Promise<string> {
   });
  
   return result.text;
+}
+ 
+export async function analyzeRepository(
+  files: Array<{ path: string; content: string }>
+): Promise<Review> {
+  const result = await generateText({
+    model: 'openai/gpt-5-codex',
+    instructions: [
+      'You are a senior application security and code quality reviewer.',
+      'Return only findings that are directly supported by the provided source.',
+      'Prefer precise, actionable recommendations over generic advice.',
+      'If there are no findings, return an empty findings array.'
+    ].join('\n'),
+    output: Output.object({ schema: reviewSchema }),
+    prompt: files.map((f) => `FILE: ${f.path}\n${f.content}`).join('\n')
+  });
+ 
+  return result.output;
 }
